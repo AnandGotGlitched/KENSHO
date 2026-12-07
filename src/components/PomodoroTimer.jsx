@@ -1,4 +1,6 @@
 import {
+  CheckCircle2,
+  CircleDashed,
   Maximize2,
   Minimize2,
   Pause,
@@ -9,8 +11,9 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { memo, useEffect, useId } from 'react'
+import { memo, useEffect, useId, useMemo } from 'react'
 import { formatTimeClock, TIMER_MODES } from '../utils/storage'
+import { CustomSelect } from './CustomSelect'
 
 export const PomodoroTimer = memo(function PomodoroTimer({
   mode,
@@ -65,6 +68,29 @@ export const PomodoroTimer = memo(function PomodoroTimer({
 
   const pendingTasks = tasks.filter((task) => !task.completed)
   const selectedTask = tasks.find((task) => task.id === activeTaskId)
+
+  const taskSelectOptions = useMemo(() => {
+    const items = [
+      { value: '', label: 'No task selected', icon: Target, tone: 'neutral' },
+    ]
+    if (selectedTask && selectedTask.completed) {
+      items.push({
+        value: selectedTask.id,
+        label: `${selectedTask.title} (Completed)`,
+        icon: CheckCircle2,
+        tone: 'low',
+      })
+    }
+    for (const task of pendingTasks) {
+      items.push({
+        value: task.id,
+        label: task.title,
+        icon: CircleDashed,
+        tone: task.priority,
+      })
+    }
+    return items
+  }, [pendingTasks, selectedTask])
 
   if (oneThingMode) {
     return (
@@ -460,24 +486,13 @@ export const PomodoroTimer = memo(function PomodoroTimer({
           <Target size={14} aria-hidden="true" />
           <span>Linked task (optional)</span>
         </label>
-        <select
+        <CustomSelect
           id={selectId}
-          className="select-input"
+          ariaLabel="Linked task"
           value={activeTaskId ?? ''}
-          onChange={(e) => onActiveTaskChange(e.target.value || null)}
-        >
-          <option value="">No task selected</option>
-          {selectedTask && selectedTask.completed && (
-            <option value={selectedTask.id}>
-              {selectedTask.title} (Completed)
-            </option>
-          )}
-          {pendingTasks.map((task) => (
-            <option key={task.id} value={task.id}>
-              {task.title}
-            </option>
-          ))}
-        </select>
+          onChange={(nextVal) => onActiveTaskChange(nextVal || null)}
+          options={taskSelectOptions}
+        />
       </div>
     </motion.section>
   )

@@ -4,6 +4,7 @@ import {
   Check,
   CircleDashed,
   Crosshair,
+  Layers,
   Minus,
   Pencil,
   Plus,
@@ -13,11 +14,26 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { memo, useId, useMemo, useState } from 'react'
 import { formatTaskDate } from '../utils/storage'
+import { CustomSelect } from './CustomSelect'
 
 const PRIORITIES = [
   { id: 'high', label: 'High', icon: ArrowUp },
   { id: 'medium', label: 'Medium', icon: Minus },
   { id: 'low', label: 'Low', icon: ArrowDown },
+]
+
+const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({
+  value: p.id,
+  label: p.label,
+  icon: p.icon,
+  tone: p.id,
+}))
+
+const PRIORITY_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Priorities', icon: Layers, tone: 'neutral' },
+  { value: 'high', label: 'High Priority', icon: ArrowUp, tone: 'high' },
+  { value: 'medium', label: 'Medium Priority', icon: Minus, tone: 'medium' },
+  { value: 'low', label: 'Low Priority', icon: ArrowDown, tone: 'low' },
 ]
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 }
@@ -106,18 +122,14 @@ const TaskRow = memo(function TaskRow({
             <label htmlFor={editPriorityId} className="visually-hidden">
               Edit task priority
             </label>
-            <select
+            <CustomSelect
               id={editPriorityId}
-              className="select-input select-input--compact"
+              ariaLabel="Edit task priority"
               value={draftPriority}
-              onChange={(e) => setDraftPriority(e.target.value)}
-            >
-              {PRIORITIES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              onChange={setDraftPriority}
+              options={PRIORITY_OPTIONS}
+              compact
+            />
           </div>
           <div className="task-edit-form__actions">
             <button
@@ -327,16 +339,14 @@ export const TaskManager = memo(function TaskManager({
             <label htmlFor={newTaskPriorityId} className="visually-hidden">
               Priority
             </label>
-            <select
+            <CustomSelect
               id={newTaskPriorityId}
-              className="select-input select-input--compact"
+              ariaLabel="Priority"
               value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-            >
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
+              onChange={setPriority}
+              options={PRIORITY_OPTIONS}
+              compact
+            />
 
             <motion.button
               type="submit"
@@ -387,17 +397,14 @@ export const TaskManager = memo(function TaskManager({
           ))}
         </div>
 
-        <select
-          aria-label="Filter by priority"
-          className="select-input select-input--compact"
+        <CustomSelect
+          ariaLabel="Filter by priority"
           value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-        >
-          <option value="all">All Priorities</option>
-          <option value="high">High Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="low">Low Priority</option>
-        </select>
+          onChange={setPriorityFilter}
+          options={PRIORITY_FILTER_OPTIONS}
+          compact
+          align="end"
+        />
       </div>
 
       {filteredTasks.length === 0 ? (
