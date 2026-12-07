@@ -15,6 +15,7 @@ export const HomeView = memo(function HomeView({
   tasks,
   todayFocusMinutes,
   dailyGoalMinutes,
+  highlightDailyGoal = false,
   onStartFocusing,
   onToggleTask,
   onViewTasks,
@@ -115,7 +116,10 @@ export const HomeView = memo(function HomeView({
             </span>
           </div>
 
-          <div className="home-metric home-metric--progress">
+          <div
+            id="home-daily-goal"
+            className={`home-metric home-metric--progress ${highlightDailyGoal ? 'home-metric--highlight' : ''}`}
+          >
             <div className="home-metric__progress-head">
               <span className="home-metric__label">Today&apos;s focus</span>
               <span className="home-metric__value-sm mono">

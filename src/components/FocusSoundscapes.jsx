@@ -14,7 +14,10 @@ import { memo, useId, useState } from 'react'
 
 const WAVE_BARS = [0.45, 0.85, 0.6, 0.95]
 
-export const FocusSoundscapes = memo(function FocusSoundscapes({ soundscape }) {
+export const FocusSoundscapes = memo(function FocusSoundscapes({
+  soundscape,
+  highlighted = false,
+}) {
   const [showAssetsInfo, setShowAssetsInfo] = useState(false)
   const shouldReduceMotion = useReducedMotion()
   const volumeId = useId()
@@ -40,7 +43,8 @@ export const FocusSoundscapes = memo(function FocusSoundscapes({ soundscape }) {
 
   return (
     <section
-      className="card soundscapes-card"
+      id="focus-soundscapes"
+      className={`card soundscapes-card ${highlighted ? 'card--focus-highlight' : ''}`}
       aria-labelledby={headingId}
     >
       <div className="soundscapes-card__head">

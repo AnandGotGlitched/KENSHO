@@ -1,9 +1,11 @@
 import { MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
+import './landing.css'
 import { FocusSoundscapes } from './components/FocusSoundscapes'
 import { HomeView } from './components/HomeView'
 import { InsightsView } from './components/InsightsView'
+import { LandingPage } from './components/LandingPage'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
@@ -56,12 +58,57 @@ function loadInitialIntention() {
   return typeof saved === 'string' ? saved : ''
 }
 
+const VALID_APP_VIEWS = new Set(['home', 'tasks', 'focus', 'insights'])
+
+function parseAppRoute(pathname) {
+  if (pathname === '/app' || pathname.startsWith('/app/')) {
+    return 'app'
+  }
+  return 'landing'
+}
+
+function getInitialViewFromPath(pathname) {
+  if (!pathname.startsWith('/app/')) return 'home'
+  const segment = pathname.slice('/app/'.length).split('/')[0]
+  return VALID_APP_VIEWS.has(segment) ? segment : 'home'
+}
+
+function getAppIntentFromLocation(pathname, search) {
+  const view = getInitialViewFromPath(pathname)
+  const params = new URLSearchParams(search || '')
+  const oneThing = view === 'focus' && params.get('mode') === 'one-thing'
+  const section = params.get('section') || null
+  return { view, oneThing, section }
+}
+
 export function App() {
-  const [activeView, setActiveView] = useState('home')
+  const [route, setRoute] = useState(() =>
+    parseAppRoute(window.location.pathname),
+  )
+  const [activeView, setActiveView] = useState(
+    () =>
+      getAppIntentFromLocation(
+        window.location.pathname,
+        window.location.search,
+      ).view,
+  )
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [oneThingMode, setOneThingMode] = useState(false)
+  const [oneThingMode, setOneThingMode] = useState(
+    () =>
+      getAppIntentFromLocation(
+        window.location.pathname,
+        window.location.search,
+      ).oneThing,
+  )
+  const [highlightSection, setHighlightSection] = useState(
+    () =>
+      getAppIntentFromLocation(
+        window.location.pathname,
+        window.location.search,
+      ).section,
+  )
 
   const [tasks, setTasks] = useState(loadInitialTasks)
   const [sessions, setSessions] = useState(loadInitialSessions)
@@ -71,10 +118,80 @@ export function App() {
   const [previewAtmosphere, setPreviewAtmosphere] = useState(null)
 
   const activeAtmosphere = previewAtmosphere ?? savedAtmosphere
+  const isDashboardRoute = route === 'app'
 
   useEffect(() => {
-    applyAtmosphereToDocument(activeAtmosphere)
-  }, [activeAtmosphere])
+    const handlePopState = () => {
+      const nextRoute = parseAppRoute(window.location.pathname)
+      setRoute(nextRoute)
+      if (nextRoute === 'app') {
+        const intent = getAppIntentFromLocation(
+          window.location.pathname,
+          window.location.search,
+        )
+        setActiveView(intent.view)
+        setOneThingMode(intent.oneThing)
+        setHighlightSection(intent.section)
+      }
+      setMobileMenuOpen(false)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const openDashboardRoute = useCallback((destination) => {
+    const targetHref =
+      typeof destination === 'string'
+        ? destination
+        : destination?.href || '/app'
+    const url = new URL(targetHref, window.location.origin)
+    const intent = getAppIntentFromLocation(url.pathname, url.search)
+
+    const currentFull = `${window.location.pathname}${window.location.search}`
+    const nextFull = `${url.pathname}${url.search}`
+    if (currentFull !== nextFull) {
+      window.history.pushState(null, '', nextFull)
+    }
+    setActiveView(intent.view)
+    setOneThingMode(intent.oneThing)
+    setHighlightSection(intent.section)
+    setRoute('app')
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
+  useEffect(() => {
+    if (!isDashboardRoute || !highlightSection) return undefined
+    const targetId =
+      highlightSection === 'sounds'
+        ? 'focus-soundscapes'
+        : highlightSection === 'daily-goal'
+          ? 'home-daily-goal'
+          : null
+
+    const scrollTimer = window.setTimeout(() => {
+      if (!targetId) return
+      const el = document.getElementById(targetId)
+      if (!el) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({
+        behavior: reduce ? 'auto' : 'smooth',
+        block: 'center',
+      })
+    }, 120)
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightSection(null)
+    }, 2200)
+
+    return () => {
+      window.clearTimeout(scrollTimer)
+      window.clearTimeout(clearTimer)
+    }
+  }, [activeView, highlightSection, isDashboardRoute])
+
+  useEffect(() => {
+    applyAtmosphereToDocument(isDashboardRoute ? activeAtmosphere : 'kensho')
+  }, [activeAtmosphere, isDashboardRoute])
 
   useEffect(() => {
     saveJSON(STORAGE_KEYS.tasks, tasks)
@@ -202,13 +319,17 @@ export function App() {
 
   const handleNavigate = useCallback((viewId) => {
     setOneThingMode(false)
+    setHighlightSection(null)
     setActiveView(viewId)
+    const nextPath = viewId === 'home' ? '/app' : `/app/${viewId}`
+    if (window.location.pathname !== nextPath || window.location.search) {
+      window.history.pushState(null, '', nextPath)
+    }
   }, [])
 
   const handleViewTasks = useCallback(() => {
-    setOneThingMode(false)
-    setActiveView('tasks')
-  }, [])
+    handleNavigate('tasks')
+  }, [handleNavigate])
 
   const handleToggleCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => !prev)
@@ -261,6 +382,14 @@ export function App() {
 
   const isDistractionFree = activeView === 'focus' && oneThingMode
 
+  if (!isDashboardRoute) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <LandingPage onOpenDashboard={openDashboardRoute} />
+      </MotionConfig>
+    )
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -301,6 +430,7 @@ export function App() {
                 tasks={tasks}
                 todayFocusMinutes={todayFocusMinutes}
                 dailyGoalMinutes={settings.dailyGoalMinutes}
+                highlightDailyGoal={highlightSection === 'daily-goal'}
                 onStartFocusing={handleStartFocusing}
                 onToggleTask={handleToggleTask}
                 onViewTasks={handleViewTasks}
@@ -364,7 +494,10 @@ export function App() {
                 />
 
                 {!isDistractionFree && (
-                  <FocusSoundscapes soundscape={soundscape} />
+                  <FocusSoundscapes
+                    soundscape={soundscape}
+                    highlighted={highlightSection === 'sounds'}
+                  />
                 )}
               </div>
             )}
